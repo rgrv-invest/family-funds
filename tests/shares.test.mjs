@@ -205,3 +205,16 @@ test('latest NAV day ignores liquid / overnight funds (NAVs dated ahead) and GIF
   assert.equal(latestNavDay([gift]), '2026-12-02');
   assert.equal(latestNavDay([]), null);
 });
+
+test('NAV re-check: every 3 hours until today’s NAV; every 15 minutes while the previous NAV is missing', async () => {
+  const { needsNav } = await import('../js/mf.js');
+  const now = Date.parse('2026-12-04T10:00:00Z'); // 15:30 IST
+  const ago = (min) => new Date(now - min * 60e3).toISOString();
+  const s = { navDate: '2026-12-03', nav: 100, prevNav: 99, prevNavDate: '2026-12-02' };
+  assert.equal(needsNav({ ...s, checkedOn: ago(60) }, now), false);
+  assert.equal(needsNav({ ...s, checkedOn: ago(200) }, now), true);
+  assert.equal(needsNav({ ...s, prevNav: null, checkedOn: ago(10) }, now), false);
+  assert.equal(needsNav({ ...s, prevNav: null, checkedOn: ago(20) }, now), true);
+  assert.equal(needsNav({ ...s, navDate: '2026-12-04', checkedOn: ago(1) }, now), false); // today's NAV and the previous one: done
+  assert.equal(needsNav({ ...s, navDate: '2026-12-04', prevNav: null, checkedOn: ago(20) }, now), true);
+});
