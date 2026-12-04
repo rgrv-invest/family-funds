@@ -18,7 +18,8 @@ Live app: GitHub Pages (`https://<user>.github.io/family-funds/`)
     with role `viewer` | `editor` | `admin`.
 - **NAVs and scheme data** come from mfapi.in (AMFI data) in the browser: search, latest NAV,
   NAV history (used to estimate units when left blank). Until a scheme has today's NAV (AMFI
-  publishes in the evening, IST) the app re-checks it at most every 3 hours: on load, when the
+  publishes in the evening, IST) the app re-checks it at most every 3 hours (every 15 minutes while
+  the previous NAV is missing): on load, when the
   tab comes back into view, and every hour while open. Whoever has the app open does it. Each
   refresh also saves the NAV before the latest one (`prevNav`, `prevNavDate`) for the day's change:
   from the last 30 days of NAVs, else the full history, else (only the latest NAV came back) the NAV
