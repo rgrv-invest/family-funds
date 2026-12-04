@@ -193,3 +193,15 @@ test("day's change total: up-to-date funds only; a late fund shows its own last 
   // No GIFT City fund held: no GIFT note.
   assert.deepEqual(summarize(holdings.slice(0, 2), state).dayGift, []);
 });
+
+test('latest NAV day ignores liquid / overnight funds (NAVs dated ahead) and GIFT City funds', async () => {
+  const { latestNavDay } = await import('../js/calc.js');
+  const eq = { code: '1', category: 'Flexi Cap', navDate: '2026-12-04' };
+  const liquid = { code: '2', category: 'Liquid', amfiCategory: 'Debt Scheme - Liquid Fund', navDate: '2026-12-06' }; // Friday: Sunday's NAV out
+  const overnight = { code: '3', category: 'Overnight', navDate: '2026-12-06' };
+  const gift = { code: 'gift:DGEQ-A', category: 'Global', navDate: '2026-12-02' };
+  assert.equal(latestNavDay([eq, liquid, overnight, gift]), '2026-12-04');
+  assert.equal(latestNavDay([liquid, gift]), '2026-12-06'); // only daily funds: they set it
+  assert.equal(latestNavDay([gift]), '2026-12-02');
+  assert.equal(latestNavDay([]), null);
+});

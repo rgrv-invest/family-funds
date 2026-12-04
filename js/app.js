@@ -452,7 +452,7 @@ function folioCards(s, folios, { showPortfolio = false, closed = 0 } = {}) {
           <span class="chip">${esc(f.amc)}</span>
           <span class="chip">Holder: ${esc(holderOf(s, f))}</span>
           ${showPortfolio ? `<span class="chip">${p ? esc(p.name) : 'Unassigned'}</span>` : ''}
-          <span class="muted" style="font-size:12.5px">${rupees(sum.current)}${sum.dayChange != null ? ` · <span class="${tone(sum.dayChange)}">Day ${signedRupees(sum.dayChange)}</span>` : ''} · <span class="${tone(sum.xirr)}">XIRR ${sum.xirr == null ? '—' : signedPct(sum.xirr)}</span></span>
+          <span class="muted" style="font-size:12.5px">${rupees(sum.current)}${sum.dayChange != null ? ` · <span class="${tone(sum.dayChange)}">Day ${signedRupees(sum.dayChange)}</span>` : sum.dayOwnChange != null ? ` · <span class="${tone(sum.dayOwnChange)}" title="Its NAV for the latest day isn’t out yet (or it’s a GIFT City fund), so this is its last move and it isn’t in the totals">Day ${signedRupees(sum.dayOwnChange)} on ${shortDate(sum.dayOwnDate)}</span>` : ''} · <span class="${tone(sum.xirr)}">XIRR ${sum.xirr == null ? '—' : signedPct(sum.xirr)}</span></span>
         </div>
         <div class="schemes with-date">
           <div class="scheme scheme-head"><span class="sn">${sortHead('folios', 'name', 'Scheme')}</span><span>${sortHead('folios', 'lastBuy', 'Last purchase')}</span><span>${sortHead('folios', 'units', 'Units')}</span><span>${sortHead('folios', 'invested', 'Invested')}</span><span>${sortHead('folios', 'current', 'Current')}</span><span>${sortHead('folios', 'gain', 'Gain')}</span></div>

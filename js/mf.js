@@ -41,7 +41,10 @@ export async function searchSchemes(q) {
 // day's change. A scheme with no NAV in that window (wound up, say) falls back to its latest NAV.
 const ymd = (t) => new Date(t).toISOString().slice(0, 10);
 export async function fetchScheme(code) {
+  // If that request fails, the full history (bigger, but it has the previous NAV too), then the
+  // latest NAV alone (the store then keeps the NAV it already had as the previous one).
   let d = await json(`${API}/${code}?startDate=${ymd(Date.now() - 30 * 864e5)}&endDate=${ymd(Date.now() + 864e5)}`).catch(() => null);
+  if (!d?.meta || !d.data?.length) d = await json(`${API}/${code}`).catch(() => null);
   if (!d?.meta || !d.data?.length) d = await json(`${API}/${code}/latest`);
   if (!d?.meta || !d.data?.length) throw new Error(`No data found for scheme ${code}`);
   // The previous NAV is the newest one from an earlier date (mfapi occasionally lists a date twice).
