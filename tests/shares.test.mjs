@@ -158,3 +158,38 @@ test("day's change: units held through the day × the move; bought today counts 
   assert.equal(summarize(state.holdings, state).dayChange, 100);
   assert.equal(summarizeShares([shares[2]], state).dayChange, null);
 });
+
+test("day's change total: up-to-date funds only; a late fund shows its own last move; GIFT City funds never count", async () => {
+  const { summarize, holdingStats } = await import('../js/calc.js');
+  const fresh = { code: 'a', name: 'Axis Small Cap', nav: 137.78, navDate: '2026-12-03', prevNav: 137.44, prevNavDate: '2026-12-02' };
+  const late = { code: 'p', name: 'Parag Parikh Flexi Cap', nav: 96.5098, navDate: '2026-12-02', prevNav: 97.4443, prevNavDate: '2026-12-01' };
+  const gift = { code: 'gift:DGEQ-A', name: 'DSP Global Equity Fund – Class A (Regular)', nav: 830, navDate: '2026-11-19', prevNav: 845, prevNavDate: '2026-11-17' };
+  const holdings = [
+    { schemeCode: 'a', folioId: 'f', txns: [{ date: '2020-01-01', units: 23193.494, amount: 999975 }] },
+    { schemeCode: 'p', folioId: 'f', txns: [{ date: '2020-01-01', units: 20221.564, amount: 999950 }] },
+    { schemeCode: 'gift:DGEQ-A', folioId: 'g', txns: [{ date: '2026-09-17', units: 540.833, amount: 479700 }] },
+  ];
+  const state = { schemes: [fresh, late, gift], holdings, navDate: '2026-12-03' };
+  const sum = summarize(holdings, state);
+  const axis = 23193.494 * (137.78 - 137.44);
+  assert.ok(Math.abs(sum.dayChange - axis) < 1e-6); // only the up-to-date fund
+  assert.ok(Math.abs(sum.dayPct - axis / (23193.494 * 137.44)) < 1e-12);
+  assert.deepEqual(sum.dayLag, [{ name: 'Parag Parikh Flexi Cap', date: '2026-12-02' }]);
+  assert.deepEqual(sum.dayGift, ['DSP Global Equity Fund – Class A (Regular)']);
+  assert.equal(sum.dayDate, '2026-12-03');
+  // Each fund's own latest move, for its row.
+  const st = holdingStats(holdings[1], late, '2026-12-03');
+  assert.ok(Math.abs(st.dayChange - 20221.564 * (96.5098 - 97.4443)) < 1e-6);
+  assert.deepEqual([st.dayStale, st.dayGift, st.dayDate], [true, false, '2026-12-02']);
+  const one = summarize([holdings[1]], state);
+  assert.equal(one.dayChange, null);
+  assert.ok(Math.abs(one.dayOwnChange - st.dayChange) < 1e-6);
+  assert.equal(one.dayOwnDate, '2026-12-02');
+  // Once its 3 Dec NAV is out, it's in the total again.
+  const caught = { ...late, nav: 97.1, navDate: '2026-12-03', prevNav: 96.5098, prevNavDate: '2026-12-02' };
+  const after = summarize(holdings, { ...state, schemes: [fresh, caught, gift] });
+  assert.equal(after.dayLag.length, 0);
+  assert.ok(Math.abs(after.dayChange - (axis + 20221.564 * (97.1 - 96.5098))) < 1e-6);
+  // No GIFT City fund held: no GIFT note.
+  assert.deepEqual(summarize(holdings.slice(0, 2), state).dayGift, []);
+});

@@ -38,7 +38,7 @@ test('latest and previous rupee NAVs feed valuation and the day’s change (curr
   // No ECB rate on the NAV's day (a holiday): the last rate before it, with its date.
   const holiday = { ...G, usdInr: G.usdInr.filter(([d]) => d !== '2026-11-17') };
   assert.deepEqual([globalQuote(holiday, 'gift:DGEQ-A').usdInr, globalQuote(holiday, 'gift:DGEQ-A').usdInrDate], [93.93, '2026-11-16']);
-  const [stored, other] = withGlobal([{ code: 'gift:DGEQ-A', name: 'x' }, { code: '122639', nav: 92.41 }], G);
+  const [stored, other] = withGlobal([{ code: 'gift:DGEQ-A', name: 'DSP Global Equity Fund – Class A (Regular)' }, { code: '122639', nav: 92.41 }], G);
   assert.equal(stored.nav, q.nav);
   assert.equal(other.nav, 92.41);
   assert.equal(withGlobal([{ code: 'gift:XX-A' }], G)[0].nav, 0); // not in the file: valued at 0, not NaN
@@ -48,5 +48,9 @@ test('latest and previous rupee NAVs feed valuation and the day’s change (curr
   const sum = summarize([h], { schemes: [stored], navDate: '2026-11-17' });
   assert.equal(sum.invested, 529800);
   assert.ok(Math.abs(sum.current - 599.94 * 9.04 * 93.48) < 1e-6);
-  assert.ok(Math.abs(sum.dayChange - 599.94 * (9.04 * 93.48 - 9.163 * 93.93)) < 1e-6);
+  // A GIFT City fund's own latest move (for its row), never in the day's change total.
+  assert.ok(Math.abs(sum.dayOwnChange - 599.94 * (9.04 * 93.48 - 9.163 * 93.93)) < 1e-6);
+  assert.equal(sum.dayOwnDate, '2026-11-17');
+  assert.equal(sum.dayChange, null);
+  assert.deepEqual(sum.dayGift, ['DSP Global Equity Fund – Class A (Regular)']);
 });

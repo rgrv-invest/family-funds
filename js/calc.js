@@ -1,4 +1,5 @@
 // Portfolio maths: FIFO cost basis, XIRR, aggregation and breakups.
+import { isGlobal } from './global.js';
 
 const DAY = 864e5;
 
@@ -92,10 +93,17 @@ export function holdingStats(h, scheme, navDate) {
   const units = lots.reduce((s, l) => s + l.units, 0);
   const invested = lots.reduce((s, l) => s + l.cost, 0);
   const current = units * scheme.nav;
+  // Each fund's own latest move (its latest NAV against the one before). navDate is the latest NAV
+  // day across the funds: a fund whose NAV for that day isn't out yet still shows its own last move,
+  // marked as being for an earlier day (dayStale), and totals leave it out. GIFT City funds
+  // (dayGift, NAVs days late) are always left out of totals.
   const day = dayMove(units, h.txns.filter((t) => t.date < scheme.navDate).reduce((a, t) => a + t.units, 0), scheme.nav, scheme.prevNav);
+  const gift = isGlobal(scheme.code);
+  const stale = !gift && !!(navDate && scheme.navDate && scheme.navDate < navDate);
   const lastBuy = buys.reduce((m, b) => (!b.reversed && b.date > m ? b.date : m), '') || null;
   const heldFlows = lots.filter((l) => l.units > 1e-9).map((l) => ({ date: l.date, amount: -l.cost }));
-  return { units, invested, current, flows, heldFlows, navDate, lastBuy, bought, sold, lastSale, dayChange: day.change, dayPrev: day.prev };
+  return { units, invested, current, flows, heldFlows, navDate, lastBuy, bought, sold, lastSale,
+    dayChange: day.change, dayPrev: day.prev, dayDate: scheme.navDate || null, dayStale: stale, dayGift: gift };
 }
 
 // The day's change: the move from the previous NAV / close to the latest one, on the units held
@@ -116,7 +124,10 @@ const dayPct = (d) => (d.change != null && d.prev > 0 ? d.change / d.prev : null
 // Aggregate a list of holdings into totals, XIRR and breakups.
 export function summarize(holdings, state) {
   const schemeBy = Object.fromEntries(state.schemes.map((s) => [s.code, s]));
-  let invested = 0, current = 0, held = 0, day = { change: null, prev: null };
+  let invested = 0, current = 0, held = 0, day = { change: null, prev: null }, own = { change: null, prev: null };
+  const lagging = new Map(); // funds whose NAV for the latest day isn't out yet: name -> their NAV date
+  const gifts = new Set();   // GIFT City funds held (never in the day's change total)
+  let ownDate = null;
   const flows = [];
   const byAsset = {}, byCategory = {};
   for (const h of holdings) {
@@ -125,7 +136,13 @@ export function summarize(holdings, state) {
     const st = holdingStats(h, s, state.navDate);
     invested += st.invested;
     current += st.current;
-    day = addDay(day, st.dayChange, st.dayPrev);
+    const isHeld = st.units > 1e-9;
+    // Total: funds up to date with the latest NAV day only.
+    if (!st.dayStale && !st.dayGift) day = addDay(day, st.dayChange, st.dayPrev);
+    if (isHeld && st.dayStale) lagging.set(s.name, s.navDate);
+    if (isHeld && st.dayGift) gifts.add(s.name);
+    // Each fund's own latest move, whatever its day (for a single scheme's row).
+    if (isHeld) { own = addDay(own, st.dayChange, st.dayPrev); if (st.dayChange != null && (!ownDate || st.dayDate > ownDate)) ownDate = st.dayDate; }
     if (st.units > 1e-6) held++;
     // XIRR covers only the units still held, like Gain / loss: sold units and their sales are left out.
     flows.push(...st.heldFlows);
@@ -148,6 +165,8 @@ export function summarize(holdings, state) {
     gainPct: invested ? (current - invested) / invested : 0,
     xirr: r,
     dayChange: day.change, dayPrev: day.prev, dayPct: dayPct(day),
+    dayDate: state.navDate, dayLag: [...lagging].map(([name, date]) => ({ name, date })), dayGift: [...gifts],
+    dayOwnChange: own.change, dayOwnPct: dayPct(own), dayOwnDate: ownDate,
     byAsset: toList(byAsset),
     byCategory: toList(byCategory),
     count: held,
@@ -335,6 +354,7 @@ export function summarizeAll(holdings, shares, state) {
     xirr: s.flows.length ? x.xirr : f.xirr, xirrNote: s.flows.length ? x.note : null,
     hasDividends: s.hasDividends,
     ...(() => { const d = addDay(addDay({ change: null, prev: null }, f.dayChange, f.dayPrev), s.dayChange, s.dayPrev); return { dayChange: d.change, dayPrev: d.prev, dayPct: dayPct(d) }; })(),
+    dayDate: f.dayDate, dayLag: f.dayLag, dayGift: f.dayGift,
     byAsset, byCategory: f.byCategory, // fund categories: share of fund value
     count: f.count + s.count, missingCost: s.missingCost, noPrice: s.noPrice,
     funds: f, shares: s,

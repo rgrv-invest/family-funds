@@ -37,9 +37,14 @@ Live app: GitHub Pages (`https://<user>.github.io/family-funds/`)
   old), not today.
 - **Day's change** (summary banner, every holdings table, folio cards): the move from the previous
   NAV / close to the latest one, on the units held through it. Units bought on the latest day add
-  nothing yet; units sold on it are no longer counted. The percentage is against the value at the
-  previous price. Funds and shares each use their own latest day (NAVs come out in the evening,
-  share prices after the close).
+  nothing yet; units sold on it are no longer counted. The percentage is against the
+  value just before the day. Funds and shares each use their own latest day (NAVs come out in the
+  evening, share prices after the close). Each fund's row shows its own latest move. Totals (banner,
+  member / portfolio tables, folio cards) are for one day, the latest NAV day among the funds, and
+  add up only funds up to date with it: a fund whose NAV for that day isn't out yet (some AMCs
+  publish late at night) shows its last move labelled "on <date> · not in total", and the banner
+  says how many funds were left out. GIFT City funds (NAVs days late) are never in the totals; where
+  one is held, the banner says so.
 - **Gains and sales:** Invested is the FIFO cost of the units still held, so Gain / loss is current
   value minus that cost; selling units reduces both. A folio whose units are all sold moves to
   **Closed folios** (sidebar), which shows what was bought and sold, the realised gain and XIRR.
