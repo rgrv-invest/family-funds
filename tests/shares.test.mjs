@@ -158,3 +158,25 @@ test("day's change: units held through the day × the move; bought today counts 
   assert.equal(summarize(state.holdings, state).dayChange, 100);
   assert.equal(summarizeShares([shares[2]], state).dayChange, null);
 });
+
+test("day's change is for the latest NAV day only: a fund still on an older NAV counts ₹0 and is listed", async () => {
+  const { summarize, holdingStats } = await import('../js/calc.js');
+  const fresh = { code: 'a', name: 'Axis Small Cap', nav: 137.78, navDate: '2026-12-03', prevNav: 137.44, prevNavDate: '2026-12-02' };
+  const late = { code: 'p', name: 'Parag Parikh Flexi Cap', nav: 96.5098, navDate: '2026-12-02', prevNav: 97.4443, prevNavDate: '2026-12-01' };
+  const holdings = [
+    { schemeCode: 'a', folioId: 'f', txns: [{ date: '2020-01-01', units: 23193.494, amount: 999975 }] },
+    { schemeCode: 'p', folioId: 'f', txns: [{ date: '2020-01-01', units: 20221.564, amount: 999950 }] },
+  ];
+  const state = { schemes: [fresh, late], holdings, navDate: '2026-12-03' };
+  const sum = summarize(holdings, state);
+  assert.ok(Math.abs(sum.dayChange - 23193.494 * (137.78 - 137.44)) < 1e-6); // Parag Parikh's 1→2 Dec move is not repeated
+  assert.deepEqual(sum.dayLag, [{ name: 'Parag Parikh Flexi Cap', date: '2026-12-02' }]);
+  assert.equal(sum.dayDate, '2026-12-03');
+  // % against the whole value before the day (the late fund at its current value)
+  assert.ok(Math.abs(sum.dayPct - sum.dayChange / (23193.494 * 137.44 + 20221.564 * 96.5098)) < 1e-12);
+  const st = holdingStats(holdings[1], late, '2026-12-03');
+  assert.deepEqual([st.dayChange, st.dayLag], [0, true]);
+  // Once its 3 Dec NAV is out, it counts again.
+  const caught = { ...late, nav: 97.1, navDate: '2026-12-03', prevNav: 96.5098, prevNavDate: '2026-12-02' };
+  assert.equal(summarize(holdings, { ...state, schemes: [fresh, caught] }).dayLag.length, 0);
+});

@@ -71,7 +71,10 @@ const heldShares = (sh) => sh.filter(shareHeld);
 const unassignedShares = (s) => s.shares.filter((x) => !x.portfolioId || !portfolioById(s, x.portfolioId));
 const soldShares = (s) => s.shares.filter((x) => !shareHeld(x) && (x.txns || []).length);
 // Day's change cell: rupees with the percentage under it, or a dash before there's a previous price.
-const dayCell = (chg, pc, label = '') => `<td class="num ${tone(chg)}"${label ? ` data-l="${label}"` : ''}>${chg == null ? '<span class="muted">—</span>' : `${signedRupees(chg)}<div class="row-sub">${signedPct(pc, 2)}</div>`}</td>`;
+// lagDate: the fund's NAV for the latest day isn't out yet; shows a dash and the NAV date it has.
+const dayCell = (chg, pc, label = '', lagDate = null) => `<td class="num ${lagDate ? '' : tone(chg)}"${label ? ` data-l="${label}"` : ''}>${lagDate
+  ? `<span class="muted" title="This fund’s NAV for the latest day isn’t out yet, so it counts ₹0 in the day’s change">—</span><div class="row-sub">NAV of ${shortDate(lagDate)}</div>`
+  : chg == null ? '<span class="muted">—</span>' : `${signedRupees(chg)}<div class="row-sub">${signedPct(pc, 2)}</div>`}</td>`;
 const xirrText = (x, note) => (note === 'young' ? '< 1 yr' : x == null ? '—' : signedPct(x));
 // Remembered on this device, like column sorting. Without shares there's nothing to switch: funds only.
 let viewPref = 'all';
@@ -173,15 +176,16 @@ function kpis(sum, v = 'mf') {
     <div class="kpi"><div class="kpi-label">Day’s change</div>${sum.dayChange == null
       ? '<div class="kpi-value muted">—</div><div class="kpi-sub muted">after the next price update</div>'
       : `<div class="kpi-value ${tone(sum.dayChange)}">${signedRupees(sum.dayChange)}</div>
-      <div class="kpi-sub ${tone(sum.dayChange)}">${sum.dayChange >= 0 ? '▲' : '▼'} ${signedPct(sum.dayPct, 2)} <span class="muted">${dayNote(sum, v)}</span></div>`}</div>
+      <div class="kpi-sub ${tone(sum.dayChange)}">${sum.dayChange >= 0 ? '▲' : '▼'} ${signedPct(sum.dayPct, 2)} <span class="muted">${dayNote(sum, v)}</span></div>`}
+      ${v !== 'shares' && sum.dayLag?.length ? `<div class="kpi-sub muted" title="${esc(sum.dayLag.map((x) => `${x.name} (NAV of ${shortDate(x.date)})`).join('\n'))}">${sum.dayLag.length === 1 ? `${esc(sum.dayLag[0].name)}’s NAV` : `${sum.dayLag.length} funds’ NAVs`} for ${shortDate(sum.dayDate)} ${sum.dayLag.length === 1 ? 'isn’t' : 'aren’t'} out yet: counted as ₹0</div>` : ''}</div>
   </section>`;
 }
 // What the day's change compares: the latest NAV / close against the one before it.
 function dayNote(sum, v) {
   const s = store.get();
-  const fundDays = v !== 'shares' ? [...new Set(s.schemes.filter((x) => x.prevNavDate).map((x) => x.navDate))].sort() : [];
+  const fundDay = v !== 'shares' && (sum.dayDate || sum.funds?.dayDate);
   const priceDay = v !== 'mf' && s.prices?.date;
-  const days = [...new Set([...fundDays.slice(-1), ...(priceDay ? [priceDay] : [])])];
+  const days = [...new Set([...(fundDay ? [fundDay] : []), ...(priceDay ? [priceDay] : [])])];
   return days.length === 1 ? `on ${shortDate(days[0])}` : 'latest day';
 }
 
@@ -335,7 +339,7 @@ function holdingsTable(s, holdings, total, title = 'Holdings') {
           <td class="num">${fmtNav(r.scheme.nav)}${r.scheme.navUsd != null ? `<div class="row-sub">US$${r.scheme.navUsd} · ${shortDate(r.scheme.navDate)}</div>` : ''}</td>
           <td class="num">${rupees(r.sum.invested)}</td>
           <td class="num">${rupees(r.sum.current)}</td>
-          ${dayCell(r.sum.dayChange, r.sum.dayPct)}
+          ${dayCell(r.sum.dayChange, r.sum.dayPct, '', r.sum.dayLag?.length ? r.scheme.navDate : null)}
           <td class="num ${tone(r.sum.xirr)}">${r.sum.xirr == null ? '—' : signedPct(r.sum.xirr)}</td>
           <td class="num ${tone(r.sum.gain)}">${signedRupees(r.sum.gain)}<div class="row-sub">${signedPct(r.sum.gainPct)}</div></td>
           <td class="num"><span class="alloc">${pct(total ? r.sum.current / total : 0, 0)}

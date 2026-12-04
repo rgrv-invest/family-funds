@@ -28,7 +28,7 @@ export const SCHEMES = [
   { code: '118560', name: 'HDFC Corporate Bond Fund', amc: 'HDFC', assetClass: 'Debt', category: 'Corporate Bond', nav: 33.18, cagr: 0.075 },
   { code: '120505', name: 'Axis Short Duration Fund', amc: 'Axis', assetClass: 'Debt', category: 'Short Duration', nav: 32.04, cagr: 0.071 },
   { code: '119132', name: 'Nippon India Gold Savings Fund', amc: 'Nippon India', assetClass: 'Gold', category: 'Gold FoF', nav: 41.76, cagr: 0.17 },
-].map((s, i) => ({ ...s, navDate: NAV_DATE, prevNav: +(s.nav / (1 + [0.006, -0.004, 0.011, -0.008, 0.002][i % 5])).toFixed(4), prevNavDate: '2026-09-30' }));
+].map((s, i) => ({ ...s, navDate: s.code === '119132' ? '2026-09-30' : NAV_DATE, prevNav: +(s.nav / (1 + [0.006, -0.004, 0.011, -0.008, 0.002][i % 5])).toFixed(4), prevNavDate: '2026-09-30' }));
 
 // Share prices and stock metadata in the same shape as data/prices.json and data/stock-meta.json.
 const SAMPLE_PRICES = {

@@ -44,7 +44,8 @@ export async function fetchScheme(code) {
   let d = await json(`${API}/${code}?startDate=${ymd(Date.now() - 30 * 864e5)}&endDate=${ymd(Date.now() + 864e5)}`).catch(() => null);
   if (!d?.meta || !d.data?.length) d = await json(`${API}/${code}/latest`);
   if (!d?.meta || !d.data?.length) throw new Error(`No data found for scheme ${code}`);
-  const prev = d.data[1] && +d.data[1].nav > 0 ? d.data[1] : null;
+  // The previous NAV is the newest one from an earlier date (mfapi occasionally lists a date twice).
+  const prev = d.data.find((x) => x.date !== d.data[0].date && +x.nav > 0) || null;
   const { assetClass, category } = classify(d.meta.scheme_name, d.meta.scheme_category);
   return {
     code: String(code),

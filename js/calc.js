@@ -92,10 +92,16 @@ export function holdingStats(h, scheme, navDate) {
   const units = lots.reduce((s, l) => s + l.units, 0);
   const invested = lots.reduce((s, l) => s + l.cost, 0);
   const current = units * scheme.nav;
-  const day = dayMove(units, h.txns.filter((t) => t.date < scheme.navDate).reduce((a, t) => a + t.units, 0), scheme.nav, scheme.prevNav);
+  // The day's change is for one day: the latest NAV day across the funds (navDate). A fund whose NAV
+  // for that day isn't out yet (published late, or a GIFT City fund) moved ₹0 so far that day;
+  // counting its own last move instead would repeat an earlier day's change.
+  const lag = !!(navDate && scheme.navDate && scheme.navDate < navDate);
+  const day = lag
+    ? (units > 1e-9 ? { change: 0, prev: current } : { change: null, prev: null })
+    : dayMove(units, h.txns.filter((t) => t.date < scheme.navDate).reduce((a, t) => a + t.units, 0), scheme.nav, scheme.prevNav);
   const lastBuy = buys.reduce((m, b) => (!b.reversed && b.date > m ? b.date : m), '') || null;
   const heldFlows = lots.filter((l) => l.units > 1e-9).map((l) => ({ date: l.date, amount: -l.cost }));
-  return { units, invested, current, flows, heldFlows, navDate, lastBuy, bought, sold, lastSale, dayChange: day.change, dayPrev: day.prev };
+  return { units, invested, current, flows, heldFlows, navDate, lastBuy, bought, sold, lastSale, dayChange: day.change, dayPrev: day.prev, dayLag: lag && units > 1e-9 };
 }
 
 // The day's change: the move from the previous NAV / close to the latest one, on the units held
@@ -117,6 +123,7 @@ const dayPct = (d) => (d.change != null && d.prev > 0 ? d.change / d.prev : null
 export function summarize(holdings, state) {
   const schemeBy = Object.fromEntries(state.schemes.map((s) => [s.code, s]));
   let invested = 0, current = 0, held = 0, day = { change: null, prev: null };
+  const lagging = new Map(); // funds whose NAV for the latest day isn't out yet: name -> their NAV date
   const flows = [];
   const byAsset = {}, byCategory = {};
   for (const h of holdings) {
@@ -126,6 +133,7 @@ export function summarize(holdings, state) {
     invested += st.invested;
     current += st.current;
     day = addDay(day, st.dayChange, st.dayPrev);
+    if (st.dayLag) lagging.set(s.name, s.navDate);
     if (st.units > 1e-6) held++;
     // XIRR covers only the units still held, like Gain / loss: sold units and their sales are left out.
     flows.push(...st.heldFlows);
@@ -148,6 +156,7 @@ export function summarize(holdings, state) {
     gainPct: invested ? (current - invested) / invested : 0,
     xirr: r,
     dayChange: day.change, dayPrev: day.prev, dayPct: dayPct(day),
+    dayDate: state.navDate, dayLag: [...lagging].map(([name, date]) => ({ name, date })),
     byAsset: toList(byAsset),
     byCategory: toList(byCategory),
     count: held,
@@ -335,6 +344,7 @@ export function summarizeAll(holdings, shares, state) {
     xirr: s.flows.length ? x.xirr : f.xirr, xirrNote: s.flows.length ? x.note : null,
     hasDividends: s.hasDividends,
     ...(() => { const d = addDay(addDay({ change: null, prev: null }, f.dayChange, f.dayPrev), s.dayChange, s.dayPrev); return { dayChange: d.change, dayPrev: d.prev, dayPct: dayPct(d) }; })(),
+    dayDate: f.dayDate, dayLag: f.dayLag,
     byAsset, byCategory: f.byCategory, // fund categories: share of fund value
     count: f.count + s.count, missingCost: s.missingCost, noPrice: s.noPrice,
     funds: f, shares: s,

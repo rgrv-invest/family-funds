@@ -37,9 +37,12 @@ Live app: GitHub Pages (`https://<user>.github.io/family-funds/`)
   old), not today.
 - **Day's change** (summary banner, every holdings table, folio cards): the move from the previous
   NAV / close to the latest one, on the units held through it. Units bought on the latest day add
-  nothing yet; units sold on it are no longer counted. The percentage is against the value at the
-  previous price. Funds and shares each use their own latest day (NAVs come out in the evening,
-  share prices after the close).
+  nothing yet; units sold on it are no longer counted. The percentage is against the
+  value just before the day. Funds and shares each use their own latest day (NAVs come out in the
+  evening, share prices after the close). For funds it's one day: the latest NAV day among them.
+  A fund whose NAV for that day isn't out yet (some AMCs publish late at night; GIFT City funds are
+  days behind) counts ₹0, shows "—" with its NAV date in the Funds table, and is named under the
+  banner figure; otherwise its previous day's move would be counted again.
 - **Gains and sales:** Invested is the FIFO cost of the units still held, so Gain / loss is current
   value minus that cost; selling units reduces both. A folio whose units are all sold moves to
   **Closed folios** (sidebar), which shows what was bought and sold, the realised gain and XIRR.
