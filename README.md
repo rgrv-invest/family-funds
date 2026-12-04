@@ -20,7 +20,9 @@ Live app: GitHub Pages (`https://<user>.github.io/family-funds/`)
   NAV history (used to estimate units when left blank). Until a scheme has today's NAV (AMFI
   publishes in the evening, IST) the app re-checks it at most every 3 hours: on load, when the
   tab comes back into view, and every hour while open. Whoever has the app open does it. Each
-  refresh also saves the NAV before the latest one (`prevNav`, `prevNavDate`) for the day's change.
+  refresh also saves the NAV before the latest one (`prevNav`, `prevNavDate`) for the day's change:
+  from the last 30 days of NAVs, else the full history, else (only the latest NAV came back) the NAV
+  saved so far if it's from an earlier day.
 - **GIFT City funds** (e.g. DSP Global Equity Fund): priced in US dollars and not in AMFI's data.
   A GitHub Action (`.github/workflows/global-funds.yml`, every day at 9:05 am and 9:05 pm IST, or
   by hand) saves `data/global-funds.json`: each DSP GIFT City share class's NAV history in dollars
@@ -40,7 +42,8 @@ Live app: GitHub Pages (`https://<user>.github.io/family-funds/`)
   nothing yet; units sold on it are no longer counted. The percentage is against the
   value just before the day. Funds and shares each use their own latest day (NAVs come out in the
   evening, share prices after the close). Each fund's row shows its own latest move. Totals (banner,
-  member / portfolio tables, folio cards) are for one day, the latest NAV day among the funds, and
+  member / portfolio tables, folio cards) are for one day, the latest NAV day among the funds
+  (liquid and overnight funds, which publish weekend NAVs ahead, and GIFT City funds don't set it), and
   add up only funds up to date with it: a fund whose NAV for that day isn't out yet (some AMCs
   publish late at night) shows its last move labelled "on <date> · not in total", and the banner
   says how many funds were left out. GIFT City funds (NAVs days late) are never in the totals; where

@@ -5,6 +5,7 @@ import {
 import { fetchScheme, searchSchemes, navOn, schemeCodeForIsin, needsNav } from './mf.js';
 import { loadSharePrices } from './prices.js';
 import { isGlobal, globalScheme, withGlobal, searchGlobal, navOnGlobal } from './global.js';
+import { latestNavDay } from './calc.js';
 
 const COLS = ['members', 'portfolios', 'folios', 'holdings', 'schemes', 'demats', 'shares'];
 // Share collections added later: until firestore.rules allows them, treat them as empty
@@ -24,7 +25,7 @@ export function createStore(db, { canEdit, isAdmin, onError, onDenied }) {
   const rebuild = () => {
     if (loaded.size < COLS.length) return;
     const schemes = withGlobal(data.schemes, global);
-    const navDate = schemes.reduce((m, s) => (s.navDate > m ? s.navDate : m), '');
+    const navDate = latestNavDay(schemes);
     state = {
       members: [...data.members].sort(byOrder),
       portfolios: [...data.portfolios].sort(byOrder),
@@ -101,7 +102,13 @@ export function createStore(db, { canEdit, isAdmin, onError, onDenied }) {
         // Every signed-in family member may refresh NAVs (see firestore.rules). If the published rules
         // predate the previous-NAV fields, a viewer's update is refused: save the NAV without them.
         const base = { nav: fresh.nav, navDate: fresh.navDate, checkedOn: new Date(now).toISOString() };
-        await updateDoc(doc(db, 'schemes', s.code), { ...base, prevNav: fresh.prevNav, prevNavDate: fresh.prevNavDate })
+        // No previous NAV in the reply (mfapi's history request failed and only the latest NAV came
+        // back): the NAV saved so far is the previous one if it's from an earlier day; if it's the same
+        // day, keep the previous NAV already saved.
+        const prev = fresh.prevNav != null ? { prevNav: fresh.prevNav, prevNavDate: fresh.prevNavDate }
+          : s.navDate && s.navDate < fresh.navDate && s.nav > 0 ? { prevNav: s.nav, prevNavDate: s.navDate }
+            : { prevNav: s.prevNav ?? null, prevNavDate: s.prevNavDate ?? null };
+        await updateDoc(doc(db, 'schemes', s.code), { ...base, ...prev })
           .catch(() => updateDoc(doc(db, 'schemes', s.code), base));
       } catch (e) { console.warn('NAV refresh failed for', s.code, e); }
     }));

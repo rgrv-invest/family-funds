@@ -121,6 +121,16 @@ function addDay(acc, change, prev) {
 }
 const dayPct = (d) => (d.change != null && d.prev > 0 ? d.change / d.prev : null);
 
+// The latest NAV day across the funds: the day the day's change total is for. Liquid and overnight
+// funds publish a NAV for every calendar day (on Friday, Saturday's and Sunday's too), and GIFT City
+// funds are days behind, so neither sets it unless there's nothing else.
+const DAILY = /liquid|overnight/i;
+export function latestNavDay(schemes) {
+  const max = (xs) => xs.reduce((m, s) => (s.navDate > m ? s.navDate : m), '') || null;
+  const funds = schemes.filter((s) => !isGlobal(s.code));
+  return max(funds.filter((s) => !DAILY.test(`${s.category || ''} ${s.amfiCategory || ''}`))) || max(funds) || max(schemes);
+}
+
 // Aggregate a list of holdings into totals, XIRR and breakups.
 export function summarize(holdings, state) {
   const schemeBy = Object.fromEntries(state.schemes.map((s) => [s.code, s]));
