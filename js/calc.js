@@ -131,6 +131,19 @@ export function latestNavDay(schemes) {
   return max(funds.filter((s) => !DAILY.test(`${s.category || ''} ${s.amfiCategory || ''}`))) || max(funds) || max(schemes);
 }
 
+// Fund category order for sorting (ascending): Small Cap, Mid Cap, Large & Mid Cap, Large Cap, then
+// every other category A–Z, then funds with no category. The key sorts as a string; descending is
+// simply the reverse.
+export function categoryRank(category) {
+  const c = String(category || '').toLowerCase();
+  if (/\bsmall/.test(c)) return 0;
+  if (/\blarge\s*(&|and)\s*mid/.test(c)) return 2;
+  if (/\bmid/.test(c)) return 1;
+  if (/\blarge/.test(c)) return 3;
+  return 4;
+}
+export const categorySortKey = (category) => (category ? `${categoryRank(category)}|${String(category).toLowerCase()}` : '5|'); // none: last
+
 // Aggregate a list of holdings into totals, XIRR and breakups.
 export function summarize(holdings, state) {
   const schemeBy = Object.fromEntries(state.schemes.map((s) => [s.code, s]));

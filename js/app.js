@@ -1,6 +1,6 @@
 import {
   summarize, schemeSummary, holdingsOfFolios, foliosOfPortfolio, portfoliosOfMember, foliosOfMember, holdingStats,
-  folioClosed, xirr, shareStats, summarizeShares, summarizeAll, shareInfo, priceOf, prevPriceOf, sharesOfPortfolio, sharesOfMember, shareHeld,
+  folioClosed, xirr, categorySortKey, shareStats, summarizeShares, summarizeAll, shareInfo, priceOf, prevPriceOf, sharesOfPortfolio, sharesOfMember, shareHeld,
 } from './calc.js';
 import {
   rupees, compact, pct, signedPct, signedRupees, tone, date, shortDate, esc, fmtNav, fmtUnits,
@@ -301,7 +301,7 @@ function setSort(list, sort) {
 }
 function cycleSort(list, key) {
   const cur = sorts[list];
-  const first = key === 'name' ? 1 : -1;
+  const first = key === 'name' || key === 'category' ? 1 : -1; // names A–Z and categories small → large first
   setSort(list, cur?.key !== key ? { key, dir: first } : cur.dir === first ? { key, dir: -first } : null);
 }
 // Sort by a value getter; missing values (no XIRR yet, say) always go last.
@@ -320,7 +320,7 @@ function sortHead(list, key, label) {
   return `<button class="sort${on ? ' on' : ''}" data-sort="${list}:${key}" title="Sort by ${label}" aria-label="${label}, ${state}">${label}<i aria-hidden="true">${on ? (s.dir > 0 ? '▲' : '▼') : ''}</i></button>`;
 }
 const HOLDING_SORT = {
-  name: (r) => r.scheme.name, units: (r) => r.units, nav: (r) => r.scheme.nav, invested: (r) => r.sum.invested,
+  name: (r) => r.scheme.name, category: (r) => categorySortKey(r.scheme.category), units: (r) => r.units, nav: (r) => r.scheme.nav, invested: (r) => r.sum.invested,
   current: (r) => r.sum.current, day: (r) => r.sum.dayOwnChange, xirr: (r) => r.sum.xirr, gain: (r) => r.sum.gain, share: (r) => r.sum.current,
 };
 
@@ -330,13 +330,14 @@ function holdingsTable(s, holdings, total, title = 'Holdings') {
   return `
   <div class="section-title"><h2>${title}</h2><span class="muted" style="font-size:12.5px">${rows.length} scheme${rows.length === 1 ? '' : 's'}, combined across folios</span></div>
   <div class="card table-wrap"><table class="holdings">
-    <thead><tr>${[['name', 'Scheme'], ['units', 'Units'], ['nav', 'NAV'], ['invested', 'Invested'], ['current', 'Current value'], ['day', 'Day’s change'], ['xirr', 'XIRR'], ['gain', 'Gain'], ['share', 'Share']]
-      .map(([k, l]) => `<th${sorts.holdings?.key === k ? ` aria-sort="${sorts.holdings.dir > 0 ? 'ascending' : 'descending'}"` : ''}>${sortHead('holdings', k, l)}</th>`).join('')}</tr></thead>
+    <thead><tr>${[['name', 'Scheme'], ['category', 'Category'], ['units', 'Units'], ['nav', 'NAV'], ['invested', 'Invested'], ['current', 'Current value'], ['day', 'Day’s change'], ['xirr', 'XIRR'], ['gain', 'Gain'], ['share', 'Share']]
+      .map(([k, l]) => `<th${k === 'category' ? ' class="cat"' : ''}${sorts.holdings?.key === k ? ` aria-sort="${sorts.holdings.dir > 0 ? 'ascending' : 'descending'}"` : ''}>${sortHead('holdings', k, l)}</th>`).join('')}</tr></thead>
     <tbody>
       ${rows.map((r) => `
         <tr>
           <td><div class="row-title">${esc(r.scheme.name)}</div>
-            <div class="row-sub"><i class="swatch-sm" style="background:${assetColor(r.scheme.assetClass)}"></i>${esc(r.scheme.assetClass)} · ${esc(r.scheme.category)}${r.folios > 1 ? ` · ${r.folios} folios` : ''}</div></td>
+            <div class="row-sub"><i class="swatch-sm" style="background:${assetColor(r.scheme.assetClass)}"></i>${esc(r.scheme.assetClass)}${r.folios > 1 ? ` · ${r.folios} folios` : ''}</div></td>
+          <td class="cat">${esc(r.scheme.category || '—')}</td>
           <td class="num">${fmtUnits(r.units)}</td>
           <td class="num">${fmtNav(r.scheme.nav)}${r.scheme.navUsd != null ? `<div class="row-sub">US$${r.scheme.navUsd} · ${shortDate(r.scheme.navDate)}</div>` : ''}</td>
           <td class="num">${rupees(r.sum.invested)}</td>
