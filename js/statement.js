@@ -9,9 +9,9 @@ import {
 export const STATEMENT_FORMAT = 'family-funds-statement';
 export const STATEMENT_VERSION = 1;
 
-const r2 = (v) => (v == null || !isFinite(v) ? null : Math.round(v * 100) / 100);
-const r4 = (v) => (v == null || !isFinite(v) ? null : Math.round(v * 1e4) / 1e4);
-const pct = (v) => (v == null || !isFinite(v) ? null : Math.round(v * 1e4) / 100); // 0.1234 -> 12.34
+const rnd2 = (v) => (v == null || !isFinite(v) ? null : Math.round(v * 100) / 100);
+const rnd4 = (v) => (v == null || !isFinite(v) ? null : Math.round(v * 1e4) / 1e4);
+const pct100 = (v) => (v == null || !isFinite(v) ? null : Math.round(v * 1e4) / 100); // 0.1234 -> 12.34
 
 // Mutual fund folios (with every scheme in them, held or fully redeemed) for a set of portfolios.
 function fundsSection(state, folios, portfolioName) {
@@ -33,20 +33,20 @@ function fundsSection(state, folios, portfolioName) {
         return {
           date: t.date,
           type: t.units > 0 ? 'PURCHASE' : t.units < 0 ? 'REDEMPTION' : 'PAYOUT',
-          amount: r2(t.amount), units: r4(t.units),
-          price: t.units ? r4(Math.abs(t.amount / t.units)) : null,
-          balanceUnits: r4(bal),
-          ...(t.usd != null ? { usd: r2(t.usd), inrEstimated: !!t.inrEstimated } : {}),
+          amount: rnd2(t.amount), units: rnd4(t.units),
+          price: t.units ? rnd4(Math.abs(t.amount / t.units)) : null,
+          balanceUnits: rnd4(bal),
+          ...(t.usd != null ? { usd: rnd2(t.usd), inrEstimated: !!t.inrEstimated } : {}),
         };
       });
       schemes.push({
         schemeCode: sc.code, isin: sc.isin || null, name: sc.name, amc: sc.amc || f.amc, assetClass: sc.assetClass || null, category: sc.category || null,
         status: st.units > 1e-6 ? 'HELD' : 'CLOSED',
-        units: r4(st.units), nav: r4(sc.nav), navDate: sc.navDate || null,
+        units: rnd4(st.units), nav: rnd4(sc.nav), navDate: sc.navDate || null,
         ...(sc.navUsd != null ? { navUsd: sc.navUsd, usdInr: sc.usdInr, usdInrDate: sc.usdInrDate || null } : {}),
-        invested: r2(st.invested), currentValue: r2(st.current), gain: r2(st.current - st.invested),
-        gainPct: st.invested ? pct((st.current - st.invested) / st.invested) : null, xirrPct: pct(sum.xirr),
-        dayChange: st.units > 1e-6 ? r2(st.dayChange) : null, dayChangeDate: st.units > 1e-6 && st.dayChange != null ? sc.navDate : null,
+        invested: rnd2(st.invested), currentValue: rnd2(st.current), gain: rnd2(st.current - st.invested),
+        gainPct: st.invested ? pct100((st.current - st.invested) / st.invested) : null, xirrPct: pct100(sum.xirr),
+        dayChange: st.units > 1e-6 ? rnd2(st.dayChange) : null, dayChangeDate: st.units > 1e-6 && st.dayChange != null ? sc.navDate : null,
         inDayTotal: st.units > 1e-6 && st.dayChange != null && !st.dayStale && !st.dayGift,
         lastPurchase: st.lastBuy, transactions: txns,
       });
@@ -57,8 +57,8 @@ function fundsSection(state, folios, portfolioName) {
   return {
     folios: out,
     totals: {
-      invested: r2(t.invested), currentValue: r2(t.current), gain: r2(t.gain), gainPct: pct(t.gainPct), xirrPct: pct(t.xirr),
-      dayChange: r2(t.dayChange), dayChangeDate: t.dayChange != null ? state.navDate : null,
+      invested: rnd2(t.invested), currentValue: rnd2(t.current), gain: rnd2(t.gain), gainPct: pct100(t.gainPct), xirrPct: pct100(t.xirr),
+      dayChange: rnd2(t.dayChange), dayChangeDate: t.dayChange != null ? state.navDate : null,
       notInDayTotal: [...(t.dayLag || []).map((x) => x.name), ...(t.dayGift || [])],
     },
   };
@@ -82,15 +82,15 @@ function sharesSection(state, shares, portfolioName) {
         let bal = 0;
         const txns = [...sh.txns].sort((a, b) => (a.date || '').localeCompare(b.date || '') || b.qty - a.qty).map((t) => {
           bal += t.qty;
-          return { date: t.date || null, type: String(t.kind || (t.qty > 0 ? 'buy' : 'sell')).toUpperCase(), qty: r4(t.qty), price: r4(t.price), amount: t.price != null ? r2(Math.abs(t.qty * t.price)) : null, balanceQty: r4(bal) };
+          return { date: t.date || null, type: String(t.kind || (t.qty > 0 ? 'buy' : 'sell')).toUpperCase(), qty: rnd4(t.qty), price: rnd4(t.price), amount: t.price != null ? rnd2(Math.abs(t.qty * t.price)) : null, balanceQty: rnd4(bal) };
         });
         return {
           name: info.name, symbol: info.symbol || null, isin: sh.isin, sector: info.sector, marketCap: info.cap, portfolio: portfolioName(sh),
           status: st.held ? 'HELD' : 'SOLD',
-          qty: r4(st.qty), avgCost: r4(st.avgPrice), price: st.held ? r4(price) : null, priceDate: st.held && price != null ? valueDate : null,
-          invested: r2(st.invested), currentValue: r2(st.current), gain: r2(st.gain), gainPct: pct(st.gainPct),
-          xirrPct: pct(st.xirr), xirrNote: st.xirrNote || null, dayChange: r2(st.dayChange), firstBought: st.firstBought || null,
-          transactions: txns, dividends: (sh.dividends || []).map((x) => ({ date: x.date, amount: r2(x.amount) })),
+          qty: rnd4(st.qty), avgCost: rnd4(st.avgPrice), price: st.held ? rnd4(price) : null, priceDate: st.held && price != null ? valueDate : null,
+          invested: rnd2(st.invested), currentValue: rnd2(st.current), gain: rnd2(st.gain), gainPct: pct100(st.gainPct),
+          xirrPct: pct100(st.xirr), xirrNote: st.xirrNote || null, dayChange: rnd2(st.dayChange), firstBought: st.firstBought || null,
+          transactions: txns, dividends: (sh.dividends || []).map((x) => ({ date: x.date, amount: rnd2(x.amount) })),
         };
       }),
     };
@@ -99,8 +99,8 @@ function sharesSection(state, shares, portfolioName) {
   return {
     accounts,
     totals: {
-      invested: r2(t.invested), currentValue: r2(t.current), gain: r2(t.gain), gainPct: pct(t.gainPct), xirrPct: pct(t.xirr), xirrNote: t.xirrNote || null,
-      dayChange: r2(t.dayChange), priceDate: valueDate || null, withoutBuyPrice: t.missingCost || 0,
+      invested: rnd2(t.invested), currentValue: rnd2(t.current), gain: rnd2(t.gain), gainPct: pct100(t.gainPct), xirrPct: pct100(t.xirr), xirrNote: t.xirrNote || null,
+      dayChange: rnd2(t.dayChange), priceDate: valueDate || null, withoutBuyPrice: t.missingCost || 0,
     },
   };
 }
@@ -126,7 +126,7 @@ export function buildStatement(state, scope, today) {
   if (scope.portfolioId) {
     const p = portfolioById(scope.portfolioId);
     const m = memberById(p?.memberId);
-    title = `${m?.name || ''} – ${p?.name || ''}`;
+    title = `${m?.name || ''} - ${p?.name || ''}`;
     members = [memberBlock(m?.name || '', [scope.portfolioId])];
   } else {
     title = 'Family overview';

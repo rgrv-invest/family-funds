@@ -49,6 +49,14 @@ Live app: GitHub Pages (`https://<user>.github.io/family-funds/`)
   publish late at night) shows its last move labelled "on <date> · not in total", and the banner
   says how many funds were left out. GIFT City funds (NAVs days late) are never in the totals; where
   one is held, the banner says so.
+- **Download** (portfolio page and family overview, everyone can use it): an Excel file built in the
+  browser from what's already loaded (`js/statement.js` → `js/statement-xlsx.js` → `js/xlsx-write.js`,
+  no libraries, nothing uploaded, no extra Firestore reads). Per member a "Mutual funds" sheet laid out
+  like a CAS (FOLIO row, SUMMARY row, then TXN rows; column A names each row) and a "Shares" sheet
+  (ACCOUNT, SHARE, SUMMARY, TXN, DIVIDEND); then flat tables for analysis (Funds, Fund transactions,
+  Shares, Share transactions, Dividends; one row per holding / transaction, filters, frozen header) and
+  a "Read me" sheet. Numbers are numbers, dates are dates, percentages are fractions shown as %.
+  Format id `family-funds-statement` v1 (on the Read me sheet).
 - **Gains and sales:** Invested is the FIFO cost of the units still held, so Gain / loss is current
   value minus that cost; selling units reduces both. A folio whose units are all sold moves to
   **Closed folios** (sidebar), which shows what was bought and sold, the realised gain and XIRR.
@@ -144,6 +152,7 @@ Live app: GitHub Pages (`https://<user>.github.io/family-funds/`)
 | `.github/workflows/` | `share-prices.yml` (twice a day), `global-funds.yml` (twice a day), `stock-meta.yml` (weekly / on upload) |
 | `data/` | `prices.json`, `stock-meta.json`, `global-funds.json` (written by the jobs), `include-isins.txt`, `amfi/` (manual AMFI uploads) |
 | `tests/` | `node --test tests/*.test.mjs`: share maths, statement and Axis import matching |
+| `js/statement.js`, `js/statement-xlsx.js`, `js/xlsx-write.js` | Download: statement data, its Excel layout, a small .xlsx writer |
 | `js/format.js` | Indian number/date formatting |
 | `js/data.js`, `js/preview-main.js` | Sample-data store for the offline preview |
 | `build-preview.mjs` | `node build-preview.mjs` → single-file `preview.html` with sample data |
