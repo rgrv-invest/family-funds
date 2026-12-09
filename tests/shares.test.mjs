@@ -218,3 +218,12 @@ test('NAV re-check: every 3 hours until today’s NAV; every 15 minutes while th
   assert.equal(needsNav({ ...s, navDate: '2026-12-04', checkedOn: ago(1) }, now), false); // today's NAV and the previous one: done
   assert.equal(needsNav({ ...s, navDate: '2026-12-04', prevNav: null, checkedOn: ago(20) }, now), true);
 });
+
+test('fund category sort: Small, Mid, Large & Mid, Large, then the rest A–Z', async () => {
+  const { categorySortKey } = await import('../js/calc.js');
+  const cats = ['Flexi Cap', 'Large Cap', 'Contra', 'Large & Mid Cap', 'Liquid', 'Small Cap', 'Mid Cap', 'Balanced Advantage', 'Large Cap / Index', 'ELSS- Tax Saver', 'Multi Cap', 'Medium Duration', 'Global', ''];
+  const asc = [...cats].sort((a, b) => categorySortKey(a).localeCompare(categorySortKey(b)));
+  assert.deepEqual(asc, ['Small Cap', 'Mid Cap', 'Large & Mid Cap', 'Large Cap', 'Large Cap / Index',
+    'Balanced Advantage', 'Contra', 'ELSS- Tax Saver', 'Flexi Cap', 'Global', 'Liquid', 'Medium Duration', 'Multi Cap', '']);
+  assert.ok(categorySortKey(undefined) > categorySortKey('Multi Cap')); // no category: last
+});
