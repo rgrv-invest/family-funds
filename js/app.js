@@ -6,6 +6,8 @@ import {
   rupees, compact, pct, signedPct, signedRupees, tone, date, shortDate, esc, fmtNav, fmtUnits,
 } from './format.js';
 import { isGlobal, navUsdOn, usdInrOn } from './global.js';
+import { buildStatement } from './statement.js';
+import { statementXlsx } from './statement-xlsx.js';
 import { readCas, normFolio, txnKey } from './cas.js';
 import { readDematCas, planDematImport, dematWrites } from './cas-demat.js';
 import { readAxisFile, planAxisImport, axisWrites } from './axis.js';
@@ -572,7 +574,7 @@ function viewFamily(s) {
   const counts = [plural(s.members.length, 'member'), plural(s.portfolios.length, 'portfolio'), plural(openFolios(s, s.folios).length, 'folio'),
     ...(hasShares(s) ? [plural(heldShares(s.shares).length, 'share')] : []), ...(closedIds(s).size ? [`${closedIds(s).size} closed`] : [])];
   return (
-    header({ title: 'Family overview', subtitle: counts.join(' · '), actions: ifEdit(`<button class="btn" data-add-member>+ Add member</button><button class="btn" data-import-cas>Import CAS</button><button class="btn" data-add-share>+ Add share</button><button class="btn primary" data-add-folio>+ Add folio</button>`) }) +
+    header({ title: 'Family overview', subtitle: counts.join(' · '), actions: `<button class="btn" data-download="family" title="Excel file: mutual funds and shares, per member">Download</button>` + ifEdit(`<button class="btn" data-add-member>+ Add member</button><button class="btn" data-import-cas>Import CAS</button><button class="btn" data-add-share>+ Add share</button><button class="btn primary" data-add-folio>+ Add folio</button>`) }) +
     (session.banner ? `<div class="banner">${session.banner}</div>` : '') +
     (s.sharesBlocked && canEdit() ? '<div class="banner warn">Share holdings can’t be saved or shown yet: the Firestore rules need updating. See “Publish the new Firestore rules” in the README.</div>' : '') +
     (!s.members.length && !s.folios.length && !s.shares.length ? welcome() : familyBody(s, all, rows.filter(keepRow(s, v)), v))
@@ -628,7 +630,7 @@ function viewPortfolio(s, id) {
       crumbs: [{ label: 'Family', href: '#/' }, { label: m?.name || '', href: `#/member/${p.memberId}` }],
       title: p.name,
       subtitle: subOf(s, folios, shares),
-      actions: ifEdit(`<button class="btn" data-rename-portfolio="${p.id}">Rename</button><button class="btn danger" data-delete-portfolio="${p.id}">Delete</button>${openFolios(s, folios).length ? `<button class="btn danger" data-delete-all-folios="${p.id}">Delete all folios</button>` : ''}<button class="btn" data-import-cas="${p.id}">Import CAS</button><button class="btn" data-add-share="${p.id}">+ Add share</button><button class="btn primary" data-add-folio="${p.id}">+ Add folio</button>`),
+      actions: `<button class="btn" data-download="${p.id}" title="Excel file: this portfolio’s mutual funds and shares">Download</button>` + ifEdit(`<button class="btn" data-rename-portfolio="${p.id}">Rename</button><button class="btn danger" data-delete-portfolio="${p.id}">Delete</button>${openFolios(s, folios).length ? `<button class="btn danger" data-delete-all-folios="${p.id}">Delete all folios</button>` : ''}<button class="btn" data-import-cas="${p.id}">Import CAS</button><button class="btn" data-add-share="${p.id}">+ Add share</button><button class="btn primary" data-add-folio="${p.id}">+ Add folio</button>`),
     }) +
     viewSwitch(s) + kpis(sum, v) + breakups(sum, v) +
     holdingsSections(s, folios, shares, sum.current, v, { movable: true }) +
@@ -1535,6 +1537,25 @@ function reviewAxisDialog(plan, portfolioId) {
   });
 }
 
+// Download: the portfolio's (or, from the family overview, everyone's) mutual funds and shares as an
+// Excel file, built in the browser from what's already loaded (js/statement.js, js/statement-xlsx.js).
+function downloadStatement(which) {
+  const s = store.get();
+  const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  const stmt = buildStatement(s, which === 'family' ? { family: true } : { portfolioId: which }, today);
+  const blob = new Blob([statementXlsx(stmt)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  // Plain characters only: some browsers drop a download name with others in it.
+  const name = `Family Funds - ${stmt.title} - ${today}.xlsx`.normalize('NFKD').replace(/[^\x20-\x7e]/g, '').replace(/[\\/:*?"<>|]/g, '-');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60e3);
+  toast(`Downloaded “${name}”`);
+}
+
 function addUserDialog() {
   openDialog({
     title: 'Add person',
@@ -1572,6 +1593,7 @@ document.addEventListener('click', (e) => {
     render.resorted = true; // the lists below change, so don't try to keep a folio card in place
     return render();
   }
+  if (t.dataset.download) return downloadStatement(t.dataset.download);
   if (t.hasAttribute('data-add-share')) return addShareDialog(t.dataset.addShare || null);
   if (t.dataset.buyPrice) return buyPriceDialog(t.dataset.buyPrice);
   if (t.dataset.editShare) return shareDialog(t.dataset.editShare);
