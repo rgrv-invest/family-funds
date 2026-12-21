@@ -96,7 +96,9 @@ button { cursor: pointer; }
   padding: 20px 12px 24px;
   position: sticky; top: 0; height: 100vh; overflow-y: auto;
 }
-.main { padding: 28px 36px 64px; max-width: 1200px; width: 100%; min-width: 0; }
+/* Content width: up to 1200px on standard screens; on wider ones (16:10 and up) it grows so the sidebar
+   and content fill about 95% of the window. */
+.main { padding: 28px 36px 64px; max-width: max(1200px, calc(95vw - 264px)); width: 100%; min-width: 0; }
 .scrim { display: none; }
 
 /* ---------- sidebar ---------- */

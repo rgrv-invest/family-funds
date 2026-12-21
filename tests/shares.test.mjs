@@ -227,3 +227,18 @@ test('fund category sort: Small, Mid, Large & Mid, Large, then the rest A–Z', 
     'Balanced Advantage', 'Contra', 'ELSS- Tax Saver', 'Flexi Cap', 'Global', 'Liquid', 'Medium Duration', 'Multi Cap', '']);
   assert.ok(categorySortKey(undefined) > categorySortKey('Multi Cap')); // no category: last
 });
+
+test('funds table: one scheme in several folios shows the latest purchase across them', async () => {
+  const { schemeSummary } = await import('../js/calc.js');
+  const sc = { code: 'x', name: 'Parag Parikh Flexi Cap', nav: 100, navDate: '2026-12-18' };
+  const holdings = [
+    { schemeCode: 'x', folioId: 'f1', txns: [{ date: '2024-01-05', units: 10, amount: 800 }, { date: '2025-06-05', units: 10, amount: 900 }] },
+    { schemeCode: 'x', folioId: 'f2', txns: [{ date: '2026-03-10', units: 5, amount: 450 }] },
+    // a later purchase that was reversed (bounced) doesn't count
+    { schemeCode: 'x', folioId: 'f3', txns: [{ date: '2023-01-01', units: 2, amount: 150 }, { date: '2026-11-01', units: 3, amount: 300 }, { date: '2026-11-03', units: -3, amount: -300 }] },
+  ];
+  const [row] = schemeSummary(holdings, { schemes: [sc], holdings, navDate: '2026-12-18' });
+  assert.equal(row.lastBuy, '2026-03-10');
+  assert.equal(row.folios, 3);
+  assert.equal(row.units, 27);
+});

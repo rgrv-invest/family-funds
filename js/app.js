@@ -322,7 +322,7 @@ function sortHead(list, key, label) {
   return `<button class="sort${on ? ' on' : ''}" data-sort="${list}:${key}" title="Sort by ${label}" aria-label="${label}, ${state}">${label}<i aria-hidden="true">${on ? (s.dir > 0 ? '▲' : '▼') : ''}</i></button>`;
 }
 const HOLDING_SORT = {
-  name: (r) => r.scheme.name, category: (r) => categorySortKey(r.scheme.category), units: (r) => r.units, nav: (r) => r.scheme.nav, invested: (r) => r.sum.invested,
+  name: (r) => r.scheme.name, category: (r) => categorySortKey(r.scheme.category), units: (r) => r.units, lastBuy: (r) => r.lastBuy, nav: (r) => r.scheme.nav, invested: (r) => r.sum.invested,
   current: (r) => r.sum.current, day: (r) => r.sum.dayOwnChange, xirr: (r) => r.sum.xirr, gain: (r) => r.sum.gain, share: (r) => r.sum.current,
 };
 
@@ -332,7 +332,7 @@ function holdingsTable(s, holdings, total, title = 'Holdings') {
   return `
   <div class="section-title"><h2>${title}</h2><span class="muted" style="font-size:12.5px">${rows.length} scheme${rows.length === 1 ? '' : 's'}, combined across folios</span></div>
   <div class="card table-wrap"><table class="holdings">
-    <thead><tr>${[['name', 'Scheme'], ['category', 'Category'], ['units', 'Units'], ['nav', 'NAV'], ['invested', 'Invested'], ['current', 'Current value'], ['day', 'Day’s change'], ['xirr', 'XIRR'], ['gain', 'Gain'], ['share', 'Share']]
+    <thead><tr>${[['name', 'Scheme'], ['category', 'Category'], ['invested', 'Invested'], ['units', 'Units'], ['lastBuy', 'Last purchase'], ['nav', 'NAV'], ['current', 'Current value'], ['gain', 'Gain'], ['day', 'Day’s change'], ['xirr', 'XIRR'], ['share', 'Share']]
       .map(([k, l]) => `<th${k === 'category' ? ' class="cat"' : ''}${sorts.holdings?.key === k ? ` aria-sort="${sorts.holdings.dir > 0 ? 'ascending' : 'descending'}"` : ''}>${sortHead('holdings', k, l)}</th>`).join('')}</tr></thead>
     <tbody>
       ${rows.map((r) => `
@@ -340,13 +340,14 @@ function holdingsTable(s, holdings, total, title = 'Holdings') {
           <td><div class="row-title">${esc(r.scheme.name)}</div>
             <div class="row-sub"><i class="swatch-sm" style="background:${assetColor(r.scheme.assetClass)}"></i>${esc(r.scheme.assetClass)}${r.folios > 1 ? ` · ${r.folios} folios` : ''}</div></td>
           <td class="cat">${esc(r.scheme.category || '—')}</td>
-          <td class="num">${fmtUnits(r.units)}</td>
-          <td class="num">${fmtNav(r.scheme.nav)}${r.scheme.navUsd != null ? `<div class="row-sub">US$${r.scheme.navUsd} · ${shortDate(r.scheme.navDate)}</div>` : ''}</td>
           <td class="num">${rupees(r.sum.invested)}</td>
+          <td class="num">${fmtUnits(r.units)}</td>
+          <td class="num"${r.folios > 1 ? ' title="Latest purchase across this scheme’s folios"' : ''}>${r.lastBuy ? date(r.lastBuy) : '<span class="muted">—</span>'}</td>
+          <td class="num">${fmtNav(r.scheme.nav)}${r.scheme.navUsd != null ? `<div class="row-sub">US$${r.scheme.navUsd} · ${shortDate(r.scheme.navDate)}</div>` : ''}</td>
           <td class="num">${rupees(r.sum.current)}</td>
+          <td class="num ${tone(r.sum.gain)}">${signedRupees(r.sum.gain)}<div class="row-sub">${signedPct(r.sum.gainPct)}</div></td>
           ${dayCell(r.sum.dayOwnChange, r.sum.dayOwnPct, '', r.sum.dayLag?.length || r.sum.dayGift?.length ? r.sum.dayOwnDate : null)}
           <td class="num ${tone(r.sum.xirr)}">${r.sum.xirr == null ? '—' : signedPct(r.sum.xirr)}</td>
-          <td class="num ${tone(r.sum.gain)}">${signedRupees(r.sum.gain)}<div class="row-sub">${signedPct(r.sum.gainPct)}</div></td>
           <td class="num"><span class="alloc">${pct(total ? r.sum.current / total : 0, 0)}
             <span class="alloc-bar"><i style="width:${total ? (r.sum.current / total) * 100 : 0}%"></i></span></span></td>
         </tr>`).join('')}
