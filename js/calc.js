@@ -224,8 +224,11 @@ export function schemeSummary(holdings, state) {
   const rows = Object.entries(groups).map(([code, hs]) => {
     const scheme = schemeBy[code];
     const sum = summarize(hs, state);
-    const units = hs.reduce((a, h) => a + holdingStats(h, scheme, state.navDate).units, 0);
-    return { scheme, sum, units, folios: new Set(hs.map((h) => h.folioId)).size };
+    const stats = hs.map((h) => holdingStats(h, scheme, state.navDate));
+    const units = stats.reduce((a, st) => a + st.units, 0);
+    // Latest purchase across all the folios holding this scheme (reversed purchases don't count).
+    const lastBuy = stats.reduce((m, st) => (st.lastBuy && st.lastBuy > m ? st.lastBuy : m), '') || null;
+    return { scheme, sum, units, lastBuy, folios: new Set(hs.map((h) => h.folioId)).size };
   });
   return rows.filter((r) => r.units > 1e-6).sort((a, b) => b.sum.current - a.sum.current);
 }
